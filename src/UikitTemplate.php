@@ -28,6 +28,11 @@ class UikitTemplate
         return config('uikittemplate.template', 'uikit');
     }
 
+    public function getColor(string $key): ?string
+    {
+        return config('uikittemplate.palette.' . $key);
+    }
+
     public function addFieldsGroupsNames(string $name)
     {
         $this->fieldsGroupsNames[] = $name;
