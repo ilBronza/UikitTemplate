@@ -40,12 +40,44 @@
             window.fetcherToRefresh = $(this).parents('.ibfetchercontainer');
         });
 
-        // Only iframe lightboxes (edit/forms). Plain image lightboxes must not
-        // mark the parent datatable for reload on close.
+        let lightboxToRefresh = null;
+
+        function refreshLightboxTable()
+        {
+            const pending = lightboxToRefresh;
+            lightboxToRefresh = null;
+
+            if (! pending || ! $.fn.dataTable.isDataTable(pending.$table[0]))
+                return;
+
+            const table = pending.$table.DataTable();
+
+            if (pending.reloadTable)
+            {
+                window.reloadDatatable(table);
+                return;
+            }
+
+            const target = table.row('#' + pending.rowId).node()?.cells[0];
+
+            if (target && document.contains(target) && typeof window.__refreshRow === 'function')
+                window.__refreshRow({target});
+        }
+
         $('body').on('click', '*[uk-lightbox] a[data-type="iframe"]', function ()
         {
-            window.tableToRefresh = $(this).parents('.datatable');
-            window.fetcherToRefresh = $(this).parents('.ibfetchercontainer');
+            const $link = $(this);
+            const $table = $link.closest('table.datatable');
+            const $cell = $link.closest('td, th');
+            const $header = $table.length && typeof window.__getTH === 'function' ? $(window.__getTH(this)) : $();
+            const hasOption = name => $link.data(name) || $cell.data(name) || $header.data(name);
+            const reloadTable = $table.length && hasOption('reloadtable');
+            const rowId = $table.length && ! reloadTable && hasOption('refreshrow')
+                ? $link.closest('tbody tr').attr('id')
+                : null;
+
+            lightboxToRefresh = reloadTable || rowId ? {$table, reloadTable, rowId} : null;
+            window.fetcherToRefresh = $link.parents('.ibfetchercontainer');
         });
 
         UIkit.util.on(document, 'hide', '.uk-modal', function (e)
@@ -56,7 +88,10 @@
         UIkit.util.on(document, 'hide', '.uk-lightbox', function (e)
         {
             window.checkElementsToRefresh();
+            refreshLightboxTable();
         });
+
+        window.addEventListener('sis-lightboxClosed', refreshLightboxTable);
 
         window.__ibBindEscCloseParentOverlays = window.__ibBindEscCloseParentOverlays || function ()
         {
